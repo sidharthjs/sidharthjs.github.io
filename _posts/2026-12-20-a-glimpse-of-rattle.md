@@ -62,7 +62,7 @@ $ ./divide
 
 The `...` stands for the paths to Rattle's prebuilt standard library. The build took about a tenth of a second.
 
-It also behaves exactly like Rust. When I changed a call to `divide(17, 0)`, it compiled just fine and crashed at runtime:
+It also behaves much like Rust. When I changed a call to `divide(17, 0)`, it compiled just fine and crashed at runtime:
 
 ```text
 panicked at divide.rt:4:5:
@@ -80,7 +80,9 @@ The answer is **contracts**. Rattle code looks like Rust, but a function can als
 - `requires` states what must be true *before* the function is called.
 - `ensures` states what will be true *after* it returns.
 
-A normal build turns those contracts into **proof obligations**: statements that must be proved before the build succeeds. The toolchain can discharge simple ones automatically. The rest need a proof written in **AnTT**, Rattle's companion proof assistant.
+A normal build turns those contracts into **proof obligations**: statements that must be proved before the build succeeds. Operators like `/` and `+` create obligations too, even with no contract: the divisor must not be zero, and the sum must not overflow.
+
+The toolchain can discharge simple obligations automatically. The rest need a proof written in **AnTT**, Rattle's companion proof assistant.
 
 This idea has a name: **formal verification**. Instead of testing a program on some examples, you state precisely what it should do and mathematically prove that it does, for every possible input. Rattle's twist is that the proof is part of the build.
 
@@ -234,7 +236,7 @@ A few things that are new compared to Rust:
 - `result` refers to the return value.
 - `≡` is equality and `×` is "and". The text inside a clause is not Rattle code. It is a mathematical statement written in AnTT, and it never runs.
 - `#[total]` promises that `divide` never panics and always returns.
-- `#[unconfined]` lets `main` do IO like `println!`. A function that prints can't make promises about its result, so the contract lives on `divide`, not on `main`.
+- `#[unconfined]` lets `main` do IO like `println!`. A `main` like this can't have an `ensures`, so the contract lives on `divide`.
 - `#![targets("x86_64-linux")]` tells the verifier the program only targets 64-bit Linux, so it doesn't have to prove everything for 32-bit machines too.
 
 The `ensures` clause says what a quotient *is*: multiply it back by `b`, add the remainder, and you get `a` again. The second part, `a % b < b`, matters too. Without it, a smaller `result` with a bigger "remainder" could also satisfy the equation. With it, there is only one possible answer: the correct quotient.
@@ -378,7 +380,7 @@ This is why `--unproved` exists. It skips the proofs entirely, so you can iterat
 
 A passing proof means the code satisfies the contract you wrote. It does not mean the contract is the right one. If the specification is wrong, the proof will happily confirm the wrong thing.
 
-It also depends on what you trust. Rattle's proofs are about the compiler's intermediate representation, and a verified backend carries them down to the machine code, which is the "all the way down" part of the promise. But the front end that turns source into that representation is trusted rather than proven correct, and so are the proof checker and the model of the hardware. Rattle's [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) spells these out.
+It also depends on what you trust. Rattle's proofs are about the compiler's intermediate representation, and a verified backend carries them down to the machine code, which is the "all the way down" part of the promise. But the front end that turns source into that representation is trusted rather than proven correct, and so are the proof checker and the models of x86 and Linux. The front end is even known to silently miscompile some programs, and the proof then describes the miscompiled version, not the source as you read it. Rattle's [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) spells these out.
 
 Which raises an obvious question: do you still need tests?
 
@@ -386,12 +388,12 @@ Which raises an obvious question: do you still need tests?
 
 ## Can Proofs Replace Unit Tests?
 
-Some of them, yes. A test checks the few inputs you picked. A proof covers every input. For `divide`, a test like `divide(17, 3) == 5` adds nothing once the contract is proved, because the build has already checked every one of the 2³² × 2³² input pairs. The same goes for tests that only check for crashes: Rattle proves there is no division by zero, no overflow and no out-of-bounds index before the program is ever built.
+Some of them, yes. A test checks the few inputs you picked. A proof covers every input. For `divide`, a test like `divide(17, 3) == 5` adds nothing once the contract is proved, because the build has already covered every input pair with `b > 0`. The same goes for tests that only check for crashes: Rattle proves there is no division by zero, no overflow and no out-of-bounds index before the program is ever built.
 
 But tests still catch things a proof can't:
 
 - **A wrong specification.** The proof only shows that the code matches the contract. A test like `average(20, 4)` printing `5` is an independent check that the contract says what you *meant*.
-- **Code without a contract.** In Rattle, an `#[unconfined]` function, anything that does I/O like `println!`, can't have an `ensures`. The build still proves it never panics, but its output is not proved, so it needs tests.
+- **Code whose contract says little.** A function's output is only proved as far as its `ensures` goes. `main` and `average` have none, so the build only proves they have no overflow, division by zero or out-of-bounds index. Whether they print the right thing still needs tests.
 - **The world outside the program.** Databases, networks, files and other services are outside what the proof covers, and so are the trusted parts listed above. Integration tests cover those.
 - **Things nobody writes as contracts**, like performance, memory use and whether the UI looks right.
 
