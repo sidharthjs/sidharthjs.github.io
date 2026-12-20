@@ -17,6 +17,15 @@ That promise raises obvious questions. What does it mean to prove code correct? 
 
 This post is my attempt to answer those with the smallest example I could think of: dividing two numbers.
 
+**TL;DR**
+
+- **Rattle** is Anthropic's experimental, Rust-like language that *proves* code correct at build time. It runs only on x86-64 Linux, and there's no official download yet.
+- You write a contract (`requires` for what callers must guarantee, `ensures` for what the function promises), and the build proves it holds for **every possible input**, not just the ones you tested.
+- Even with no contract, every `a / b`, `a + b` and `v[i]` has to be proved safe: no division by zero, no overflow, no out-of-bounds index. Otherwise the build fails and shows an input that breaks it.
+- Proofs cost nothing at runtime. No checks are compiled in, and a check the caller actually needs (like an input that could be zero) moves to the caller.
+- The cost moves to the build. My first verified build took **~16 minutes**, while small edits took ~10 seconds. `--unproved` skips the proofs while you iterate.
+- A proof only shows that code matches its spec. A wrong spec still passes, so you still need a few tests, plus integration tests.
+
 ---
 
 ## Getting Rattle Running
