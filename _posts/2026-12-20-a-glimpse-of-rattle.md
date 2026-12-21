@@ -170,7 +170,7 @@ The crate also needs a `BUILD.bazel` file and a one-line proof file that selects
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 ```
 
-I didn't write any proof myself. The tactic proved the whole contract on its own:
+I wrote the code and the contract, but not the proof. Rattle's default tactic, a program that searches for proofs, found one for every obligation on its own:
 
 ```text
 $ bazel build //:divide
@@ -261,7 +261,7 @@ It also rests on parts that are trusted rather than proved. Rattle's proofs are 
 
 ## Can Proofs Replace Unit Tests?
 
-Some of them. A test like `divide(17, 3) == 5` adds nothing once the contract is proved for every input with `b > 0`, and neither do tests that only check for overflow, division by zero or bad indexes. What's left:
+Some of them. A test like `divide(17, 3) == 5` adds nothing once the contract is proved for every input with `b > 0`, and neither do tests that only check for overflow, division by zero or bad indexes. What proofs can't replace:
 
 - a few example tests, to check that the contract says what you meant,
 - tests for anything no `ensures` covers, like what `main` and `average` print,
